@@ -1,21 +1,24 @@
+import type { Base64String, EncryptedPacket } from './types';
+import { toBase64String } from './types';
+
 /**
  * Web Crypto API wrapper for PBKDF2 key derivation and AES-GCM encryption/decryption.
  * Keep derived CryptoKey strictly in-memory (React Context).
  */
 
 // Helper to convert ArrayBuffer to Base64
-export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+export function arrayBufferToBase64(buffer: ArrayBuffer): Base64String {
   const bytes = new Uint8Array(buffer);
   let binary = '';
   for (let i = 0; i < bytes.byteLength; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(binary);
+  return toBase64String(btoa(binary));
 }
 
 // Helper to convert Base64 to ArrayBuffer
-export function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binary = atob(base64);
+export function base64ToArrayBuffer(base64: Base64String): ArrayBuffer {
+  const binary = atob(base64 as string);
   const len = binary.length;
   const bytes = new Uint8Array(len);
   for (let i = 0; i < len; i++) {
@@ -65,11 +68,6 @@ export async function deriveKeyFromPasscode(passcode: string, salt: Uint8Array):
   );
 }
 
-interface EncryptedPacket {
-  ciphertext: string; // Base64
-  iv: string; // Base64
-}
-
 /**
  * Encrypts a plaintext string using AES-GCM.
  */
@@ -98,7 +96,11 @@ export async function encryptData(plainText: string, key: CryptoKey): Promise<En
 /**
  * Decrypts an encrypted packet back to plaintext.
  */
-export async function decryptData(ciphertextBase64: string, ivBase64: string, key: CryptoKey): Promise<string> {
+export async function decryptData(
+  ciphertextBase64: Base64String,
+  ivBase64: Base64String,
+  key: CryptoKey
+): Promise<string> {
   const ciphertextBuffer = base64ToArrayBuffer(ciphertextBase64);
   const ivBuffer = base64ToArrayBuffer(ivBase64);
 

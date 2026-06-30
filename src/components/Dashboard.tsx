@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useVault } from '../context/VaultContext';
+import { useStreakManager } from '../hooks/useStreakManager';
+import { useTranslation } from 'react-i18next';
+import { LanguageSelector } from './LanguageSelector';
+import { StreakCard } from './features/StreakCard';
+import { SelectField } from './ui/SelectField';
 import {
   Lock,
   Plus,
@@ -9,9 +14,7 @@ import {
   Flame,
   Award,
   AlertTriangle,
-  History,
-  X,
-  FileText
+  X
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -19,8 +22,21 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
-  const { vaultData, lock, addStreak, resetStreak, deleteStreak, updateWhyVault } = useVault();
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const { lock, updateWhyVault, vaultData } = useVault();
+  const { t } = useTranslation();
+  const {
+    streaks,
+    activeCount,
+    totalSavings,
+    longestStreakTitle,
+    longestStreakMs,
+    longestStreakDays,
+    longestStreakHours,
+    addStreak,
+    resetStreak,
+    deleteStreak
+  } = useStreakManager();
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState<string | null>(null); // streak ID
   const [resetReason, setResetReason] = useState('');
@@ -35,9 +51,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
   const [whyList, setWhyList] = useState<string[]>([]);
   const [newWhyItem, setNewWhyItem] = useState('');
 
-  // Expandable history state
-  const [expandedHistory, setExpandedHistory] = useState<Record<string, boolean>>({});
-
   // Sync state for local Why Vault editor when vaultData loads
   useEffect(() => {
     if (vaultData) {
@@ -45,40 +58,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
     }
   }, [vaultData]);
 
-  // Global ticker to update counters in real-time (every second)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(Date.now());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   if (!vaultData) return null;
 
-  // Calculations
-  const activeStreaksCount = vaultData.streaks.length;
-  
-  // Calculate total savings and find longest streak
-  let totalSavings = 0;
-  let longestStreakMs = 0;
-  let longestStreakTitle = 'None';
-
-  vaultData.streaks.forEach((streak) => {
-    const elapsedMs = currentTime - streak.createdAt;
-    const elapsedDays = elapsedMs / (1000 * 60 * 60 * 24);
-    totalSavings += Math.max(0, elapsedDays * streak.costPerDay);
-
-    if (elapsedMs > longestStreakMs) {
-      longestStreakMs = elapsedMs;
-      longestStreakTitle = streak.title;
-    }
-  });
-
-  const formatLongestStreak = (ms: number) => {
-    if (ms <= 0) return '0d';
-    const days = Math.floor(ms / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((ms % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    return `${days}d ${hours}h`;
+  const renderLongestStreak = () => {
+    if (longestStreakMs <= 0) return t('dashboard.metric_longest_none');
+    const dayChar = t('dashboard.units.days').toLowerCase().charAt(0);
+    const hourChar = t('dashboard.units.hours').toLowerCase().charAt(0);
+    return `${longestStreakDays}${dayChar} ${longestStreakHours}${hourChar}`;
   };
 
   const handleAddStreak = async (e: React.FormEvent) => {
@@ -119,13 +105,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
     setWhyList(whyList.filter((_, i) => i !== index));
   };
 
-  const toggleHistory = (id: string) => {
-    setExpandedHistory(prev => ({
-      ...prev,
-      [id]: !prev[id]
-    }));
-  };
-
   return (
     <div className="min-h-screen bg-slate-950 text-zinc-100 flex flex-col">
       {/* Top Header/Navigation */}
@@ -135,20 +114,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
             SV
           </div>
           <div>
-            <span className="font-bold text-lg tracking-tight block">SoberVault</span>
+            <span className="font-bold text-lg tracking-tight block">{t('dashboard.brand')}</span>
             <span className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider block">
-              100% Local Encrypted PWA
+              {t('dashboard.tagline')}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
+          <LanguageSelector />
           <button
             onClick={lock}
-            className="flex items-center gap-2 bg-zinc-800/60 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 px-3 py-2 rounded-xl text-xs font-semibold border border-zinc-800 transition-all cursor-pointer"
+            className="flex items-center gap-2 bg-zinc-800/60 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 px-3 py-2 rounded-xl text-xs font-semibold border border-zinc-800 transition-all cursor-pointer animate-in fade-in"
           >
             <Lock className="w-4 h-4 text-indigo-400" />
-            Lock App
+            {t('dashboard.btn_lock')}
           </button>
         </div>
       </nav>
@@ -160,17 +140,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
           <div className="space-y-1 text-center md:text-left">
             <h2 className="text-lg font-bold text-amber-400 flex items-center justify-center md:justify-start gap-2">
               <AlertTriangle className="w-5 h-5 animate-pulse" />
-              Having a Craving?
+              {t('dashboard.craving_title')}
             </h2>
             <p className="text-xs text-zinc-400 max-w-xl">
-              Break the automatic trigger loop immediately. Our 3-step urge flow helps regulate breathing, remind you of your core values, and distract your working memory.
+              {t('dashboard.craving_text')}
             </p>
           </div>
           <button
             onClick={onOpenEmergency}
             className="w-full md:w-auto bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold py-3 px-6 rounded-xl shadow-lg shadow-amber-500/20 active:scale-95 transition-all text-sm cursor-pointer whitespace-nowrap"
           >
-            I am having a craving right now
+            {t('dashboard.craving_btn')}
           </button>
         </div>
 
@@ -181,8 +161,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
               <Flame className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">Active Streaks</span>
-              <span className="text-2xl font-black text-zinc-100">{activeStreaksCount}</span>
+              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">
+                {t('dashboard.metric_active_streaks')}
+              </span>
+              <span className="text-2xl font-black text-zinc-100">{activeCount}</span>
             </div>
           </div>
 
@@ -191,7 +173,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
               <DollarSign className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">Estimated Savings</span>
+              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">
+                {t('dashboard.metric_estimated_savings')}
+              </span>
               <span className="text-2xl font-black text-emerald-400 font-mono">
                 ${totalSavings.toFixed(4)}
               </span>
@@ -203,9 +187,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">Longest Record</span>
+              <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider block">
+                {t('dashboard.metric_longest_record')}
+              </span>
               <span className="text-2xl font-black text-amber-400 block truncate max-w-[180px]">
-                {longestStreakTitle} ({formatLongestStreak(longestStreakMs)})
+                {longestStreakTitle} ({renderLongestStreak()})
               </span>
             </div>
           </div>
@@ -216,140 +202,41 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-zinc-100 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-indigo-400" />
-              Sobriety Streaks
+              {t('dashboard.title_sobriety_streaks')}
             </h2>
             <button
               onClick={() => setShowAddModal(true)}
               className="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-indigo-600/5 active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              Add Tracker
+              {t('dashboard.btn_add_tracker')}
             </button>
           </div>
 
-          {activeStreaksCount === 0 ? (
+          {activeCount === 0 ? (
             <div className="bg-slate-900/50 border border-zinc-800/50 border-dashed rounded-2xl p-12 text-center text-zinc-400 space-y-4">
-              <p className="text-sm">You haven't set up any trackers yet. Encrypted sobriety records will display here.</p>
+              <p className="text-sm">{t('dashboard.no_trackers_text')}</p>
               <button
                 onClick={() => setShowAddModal(true)}
                 className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs px-4 py-2.5 rounded-xl border border-zinc-700/60 font-semibold transition-all inline-flex items-center gap-2 cursor-pointer"
               >
-                <Plus className="w-4 h-4" /> Create First Tracker
+                <Plus className="w-4 h-4" /> {t('dashboard.btn_create_first_tracker')}
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {vaultData.streaks.map((streak) => {
-                const elapsedMs = currentTime - streak.createdAt;
-                const days = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((elapsedMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((elapsedMs % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((elapsedMs % (1000 * 60)) / 1000);
-
-                const currentSavings = (elapsedMs / (1000 * 60 * 60 * 24)) * streak.costPerDay;
-
-                return (
-                  <div
-                    key={streak.id}
-                    className="bg-slate-900 border border-zinc-800/80 rounded-2xl p-6 flex flex-col justify-between space-y-6 shadow-lg shadow-black/10 hover:border-zinc-700/60 transition-colors"
-                  >
-                    {/* Card Header */}
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h3 className="font-extrabold text-lg text-zinc-100">{streak.title}</h3>
-                        <p className="text-[11px] text-zinc-500 font-semibold mt-0.5 uppercase tracking-wider flex items-center gap-1.5">
-                          <DollarSign className="w-3.5 h-3.5 text-zinc-600" />
-                          Rate: {streak.currency}{streak.costPerDay}/day
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => {
-                          if (confirm(`Delete "${streak.title}" tracker forever? This action is local and irreversible.`)) {
-                            deleteStreak(streak.id);
-                          }
-                        }}
-                        className="text-zinc-600 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/5 transition-all cursor-pointer"
-                        title="Delete Tracker"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Counter Values */}
-                    <div className="grid grid-cols-4 gap-2 text-center select-none">
-                      <div className="bg-slate-950 border border-zinc-800/40 p-2.5 rounded-xl">
-                        <span className="block text-2xl font-black text-indigo-400 font-mono tracking-tight">{days}</span>
-                        <span className="block text-[9px] text-zinc-500 uppercase tracking-widest font-semibold mt-1">Days</span>
-                      </div>
-                      <div className="bg-slate-950 border border-zinc-800/40 p-2.5 rounded-xl">
-                        <span className="block text-2xl font-black text-indigo-400 font-mono tracking-tight">{hours}</span>
-                        <span className="block text-[9px] text-zinc-500 uppercase tracking-widest font-semibold mt-1">Hours</span>
-                      </div>
-                      <div className="bg-slate-950 border border-zinc-800/40 p-2.5 rounded-xl">
-                        <span className="block text-2xl font-black text-indigo-400 font-mono tracking-tight">{minutes}</span>
-                        <span className="block text-[9px] text-zinc-500 uppercase tracking-widest font-semibold mt-1">Mins</span>
-                      </div>
-                      <div className="bg-slate-950 border border-zinc-800/40 p-2.5 rounded-xl">
-                        <span className="block text-2xl font-black text-emerald-400 font-mono tracking-tight">{seconds}</span>
-                        <span className="block text-[9px] text-zinc-500 uppercase tracking-widest font-semibold mt-1">Secs</span>
-                      </div>
-                    </div>
-
-                    {/* Metrics / Info Row */}
-                    <div className="flex items-center justify-between border-t border-zinc-800/50 pt-4 text-xs">
-                      <div>
-                        <span className="text-zinc-500">Savings: </span>
-                        <span className="font-bold text-emerald-400 font-mono">
-                          {streak.currency}{currentSavings.toFixed(3)}
-                        </span>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleHistory(streak.id)}
-                          className="bg-zinc-800/50 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 px-3 py-1.5 rounded-lg border border-zinc-800 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                        >
-                          <History className="w-3.5 h-3.5" />
-                          <span>History ({streak.resets.length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowResetModal(streak.id)}
-                          className="bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-400 hover:text-indigo-300 border border-indigo-500/20 px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer active:scale-95"
-                        >
-                          Reset Streak
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Expandable History Logs */}
-                    {expandedHistory[streak.id] && (
-                      <div className="mt-4 pt-4 border-t border-zinc-800/40 space-y-2 max-h-40 overflow-y-auto">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5" /> Reset Logs
-                        </h4>
-                        {streak.resets.length === 0 ? (
-                          <p className="text-xs text-zinc-500 italic">No resets on file. You are on your first attempt!</p>
-                        ) : (
-                          <div className="space-y-2">
-                            {streak.resets.map((reset, rIdx) => (
-                              <div key={rIdx} className="bg-slate-950 border border-zinc-800/40 p-2 rounded-lg text-xs space-y-1">
-                                <div className="flex justify-between text-[10px] text-zinc-500">
-                                  <span>Log #{streak.resets.length - rIdx}</span>
-                                  <span>{new Date(reset.timestamp).toLocaleString()}</span>
-                                </div>
-                                {reset.reason && (
-                                  <p className="text-zinc-300 font-medium">"{reset.reason}"</p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {streaks.map((streak) => (
+                <StreakCard
+                  key={streak.id}
+                  streak={streak}
+                  onReset={setShowResetModal}
+                  onDelete={(id, title) => {
+                    if (confirm(t('dashboard.delete_confirm', { title }))) {
+                      deleteStreak(id);
+                    }
+                  }}
+                />
+              ))}
             </div>
           )}
         </section>
@@ -359,7 +246,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
           <div className="flex justify-between items-center">
             <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
               <Award className="w-5 h-5 text-indigo-400" />
-              Personal "Why Vault"
+              {t('dashboard.why_vault_title')}
             </h2>
             <button
               onClick={() => {
@@ -371,7 +258,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
               }}
               className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs px-3.5 py-1.5 rounded-lg border border-zinc-700/60 font-semibold transition-all cursor-pointer"
             >
-              {isEditingWhy ? 'Save Reminders' : 'Edit Reminders'}
+              {isEditingWhy ? t('dashboard.btn_save_reminders') : t('dashboard.btn_edit_reminders')}
             </button>
           </div>
 
@@ -400,7 +287,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Add a new personal motivation..."
+                  placeholder={t('dashboard.placeholder_why')}
                   value={newWhyItem}
                   onChange={(e) => setNewWhyItem(e.target.value)}
                   className="flex-1 bg-slate-950 border border-zinc-800 text-zinc-200 px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
@@ -409,7 +296,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
                   onClick={handleAddWhyItem}
                   className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-4 py-2 rounded-lg cursor-pointer"
                 >
-                  Add
+                  {t('dashboard.btn_add')}
                 </button>
               </div>
             </div>
@@ -430,7 +317,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full space-y-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex justify-between items-center">
-              <h3 className="font-bold text-lg">Create Sobriety Tracker</h3>
+              <h3 className="font-bold text-lg">{t('dashboard.modal_create_title')}</h3>
               <button
                 onClick={() => setShowAddModal(false)}
                 className="text-zinc-400 hover:text-zinc-200 p-1.5 cursor-pointer"
@@ -441,10 +328,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
 
             <form onSubmit={handleAddStreak} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">Tracker Title</label>
+                <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">
+                  {t('dashboard.label_tracker_title')}
+                </label>
                 <input
                   type="text"
-                  placeholder="e.g. Alcohol, Nicotine, Caffeine"
+                  placeholder={t('dashboard.placeholder_tracker_title')}
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
@@ -454,7 +343,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2 space-y-1">
-                  <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">Estimated Cost / Day</label>
+                  <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">
+                    {t('dashboard.label_cost_day')}
+                  </label>
                   <input
                     type="number"
                     step="0.01"
@@ -465,17 +356,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">Currency</label>
-                  <select
+                  <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">
+                    {t('dashboard.label_currency')}
+                  </label>
+                  <SelectField
                     value={newCurrency}
-                    onChange={(e) => setNewCurrency(e.target.value)}
-                    className="w-full bg-slate-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-zinc-100 focus:outline-none focus:border-indigo-500 text-sm"
-                  >
-                    <option value="$">$ (USD)</option>
-                    <option value="€">€ (EUR)</option>
-                    <option value="£">£ (GBP)</option>
-                    <option value="¥">¥ (JPY)</option>
-                  </select>
+                    onChange={setNewCurrency}
+                    options={[
+                      { value: '$', label: '$ (USD)' },
+                      { value: '€', label: '€ (EUR)' },
+                      { value: '£', label: '£ (GBP)' },
+                      { value: '¥', label: '¥ (JPY)' }
+                    ]}
+                    className="w-full"
+                  />
                 </div>
               </div>
 
@@ -485,13 +379,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
                   onClick={() => setShowAddModal(false)}
                   className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
                 >
-                  Cancel
+                  {t('dashboard.btn_cancel')}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
                 >
-                  Create
+                  {t('dashboard.btn_create')}
                 </button>
               </div>
             </form>
@@ -505,19 +399,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
           <div className="bg-slate-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full space-y-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3 text-amber-500">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h3 className="font-bold text-lg">Reset Tracker</h3>
+              <h3 className="font-bold text-lg">{t('dashboard.modal_reset_title')}</h3>
             </div>
             
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Are you sure you want to reset this streak back to zero? It will log your previous streak length, and start counting anew.
+              {t('dashboard.modal_reset_text')}
             </p>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-zinc-500 uppercase tracking-wider block">
-                Reset Reason / Trigger (Optional)
+                {t('dashboard.label_reset_reason')}
               </label>
               <textarea
-                placeholder="e.g. Stress at work, social event pressure, boredom..."
+                placeholder={t('dashboard.placeholder_reset_reason')}
                 value={resetReason}
                 onChange={(e) => setResetReason(e.target.value)}
                 rows={3}
@@ -534,13 +428,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenEmergency }) => {
                 }}
                 className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
               >
-                Cancel
+                {t('dashboard.btn_cancel')}
               </button>
               <button
                 onClick={handleConfirmReset}
                 className="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl text-sm transition-all cursor-pointer"
               >
-                Reset Streak
+                {t('dashboard.btn_reset_streak')}
               </button>
             </div>
           </div>

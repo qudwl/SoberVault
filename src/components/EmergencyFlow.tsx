@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useVault } from '../context/VaultContext';
 import {
-  BrainCircuit,
   Heart,
   ArrowRight,
   X,
@@ -10,6 +9,9 @@ import {
   Sparkles,
   CheckCircle2
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { BreathingCircle } from './features/BreathingCircle';
+import { GameGrid } from './features/GameGrid';
 
 interface EmergencyFlowProps {
   onClose: () => void;
@@ -26,13 +28,12 @@ const COLOR_OPTIONS = [
 
 export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
   const { vaultData } = useVault();
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>('BREATHE');
 
   // Phase 1 (Breathing) state
   const [breathingTimeLeft, setBreathingTimeLeft] = useState(60);
   const [isBreathingRunning, setIsBreathingRunning] = useState(true);
-
-  // Phase 2 (Why Reminders) state - read only
 
   // Phase 3 (Stroop) state
   const [stroopScore, setStroopScore] = useState(0);
@@ -54,7 +55,7 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
     return () => clearInterval(timer);
   }, [phase, isBreathingRunning, breathingTimeLeft]);
 
-  // Automatic move to phase 2 when breathing finishes (optional, but let's let them skip or proceed)
+  // Automatic move to phase 2 when breathing finishes
   useEffect(() => {
     if (breathingTimeLeft === 0) {
       setPhase('REMIND');
@@ -110,29 +111,29 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
 
     if (cycleSec >= 0 && cycleSec < 4) {
       return {
-        label: 'Inhale',
-        instruction: 'Slowly breathe in through your nose...',
+        label: t('emergency.breath_inhale'),
+        instruction: t('emergency.breath_inhale_inst'),
         colorClass: 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5',
         scaleClass: 'scale-125 bg-emerald-500/10'
       };
     } else if (cycleSec >= 4 && cycleSec < 8) {
       return {
-        label: 'Hold',
-        instruction: 'Keep the air inside your lungs comfortably...',
+        label: t('emergency.breath_hold'),
+        instruction: t('emergency.breath_hold_inst'),
         colorClass: 'text-indigo-400 border-indigo-500/20 bg-indigo-500/5',
         scaleClass: 'scale-125 bg-indigo-500/20'
       };
     } else if (cycleSec >= 8 && cycleSec < 12) {
       return {
-        label: 'Exhale',
-        instruction: 'Let the breath fall away out of your mouth...',
+        label: t('emergency.breath_exhale'),
+        instruction: t('emergency.breath_exhale_inst'),
         colorClass: 'text-teal-400 border-teal-500/20 bg-teal-500/5',
         scaleClass: 'scale-100 bg-teal-500/10'
       };
     } else {
       return {
-        label: 'Hold',
-        instruction: 'Rest empty before the next breath...',
+        label: t('emergency.breath_hold'),
+        instruction: t('emergency.breath_empty_inst'),
         colorClass: 'text-slate-400 border-slate-500/20 bg-slate-500/5',
         scaleClass: 'scale-100 bg-slate-500/5'
       };
@@ -158,7 +159,9 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
         <div className="flex justify-between items-center gap-2 border-b border-zinc-800/80 pb-5 mb-6">
           <div className="flex items-center gap-2">
             <Heart className="w-5 h-5 text-rose-500" />
-            <h3 className="font-extrabold text-sm uppercase tracking-wider text-zinc-400">Urge Vault Defuser</h3>
+            <h3 className="font-extrabold text-sm uppercase tracking-wider text-zinc-400">
+              {t('emergency.title_defuser')}
+            </h3>
           </div>
           <div className="flex gap-1.5">
             <div
@@ -184,36 +187,22 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
           <div className="flex-1 flex flex-col items-center justify-between space-y-6">
             <div className="text-center space-y-2">
               <span className="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
-                Phase 1: Regulate
+                {t('emergency.phase_1_tag')}
               </span>
-              <h2 className="text-xl font-bold">60-Second Box Breathing</h2>
+              <h2 className="text-xl font-bold">{t('emergency.phase_1_title')}</h2>
               <p className="text-xs text-zinc-400 max-w-sm">
-                Box breathing lowers cortisol levels and calms the autonomic nervous system to halt automatic stress reflexes.
+                {t('emergency.phase_1_text')}
               </p>
             </div>
 
-            {/* Breathing Circle Visualization */}
-            <div className="relative w-48 h-48 flex items-center justify-center">
-              {/* Outer pulsing ring */}
-              <div
-                className={`absolute w-full h-full rounded-full border border-dashed border-zinc-700/50 transition-transform duration-[4000ms] ${
-                  isBreathingRunning ? 'animate-breath' : ''
-                }`}
-              />
-              {/* Inner breathing ball */}
-              <div
-                className={`w-32 h-32 rounded-full flex flex-col items-center justify-center transition-all duration-[4000ms] ease-in-out select-none shadow-xl ${breathingInfo.scaleClass}`}
-              >
-                <span className="text-2xl font-black tracking-tight">{breathingTimeLeft}s</span>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-400 mt-1">Left</span>
-              </div>
-            </div>
-
-            {/* Instructions box */}
-            <div className={`w-full p-4 border rounded-2xl text-center space-y-1 transition-all ${breathingInfo.colorClass}`}>
-              <h4 className="font-extrabold text-sm uppercase tracking-widest">{breathingInfo.label}</h4>
-              <p className="text-xs">{breathingInfo.instruction}</p>
-            </div>
+            <BreathingCircle
+              timeLeft={breathingTimeLeft}
+              isRunning={isBreathingRunning}
+              label={breathingInfo.label}
+              instruction={breathingInfo.instruction}
+              colorClass={breathingInfo.colorClass}
+              scaleClass={breathingInfo.scaleClass}
+            />
 
             {/* Controls Row */}
             <div className="w-full flex gap-3">
@@ -224,13 +213,13 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
                 }}
                 className="flex-1 bg-zinc-800 hover:bg-zinc-750 text-zinc-300 font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" /> Reset 60s
+                <RotateCcw className="w-4 h-4" /> {t('emergency.btn_reset_60s')}
               </button>
               <button
                 onClick={() => setPhase('REMIND')}
                 className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/10 cursor-pointer"
               >
-                Skip to Remind <ArrowRight className="w-4 h-4" />
+                {t('emergency.btn_skip_remind')} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -241,18 +230,20 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
           <div className="flex-1 flex flex-col items-center justify-between space-y-6">
             <div className="text-center space-y-2">
               <span className="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
-                Phase 2: Remind
+                {t('emergency.phase_2_tag')}
               </span>
-              <h2 className="text-xl font-bold">Remember Why You Started</h2>
+              <h2 className="text-xl font-bold">{t('emergency.phase_2_title')}</h2>
               <p className="text-xs text-zinc-400 max-w-sm">
-                Reconnect with your logic. Read these declarations slowly and internalize their truth before reacting.
+                {t('emergency.phase_2_text')}
               </p>
             </div>
 
             {/* Custom reminders list */}
             <div className="w-full max-h-56 overflow-y-auto space-y-3 pr-2 scrollbar-thin">
               {!vaultData || vaultData.whyVault.length === 0 ? (
-                <p className="text-sm text-zinc-500 italic text-center py-4">No custom reminders configured. Add them on the dashboard!</p>
+                <p className="text-sm text-zinc-500 italic text-center py-4">
+                  {t('emergency.reminders_empty')}
+                </p>
               ) : (
                 vaultData.whyVault.map((why, idx) => (
                   <div
@@ -274,7 +265,7 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
                 onClick={() => setPhase('BREATHE')}
                 className="flex-1 bg-zinc-800 hover:bg-zinc-750 text-zinc-300 font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                Back to Breathing
+                {t('emergency.btn_back_breathing')}
               </button>
               <button
                 onClick={() => {
@@ -283,7 +274,7 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
                 }}
                 className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/10 cursor-pointer"
               >
-                Start Cognitive Interrupter <ArrowRight className="w-4 h-4" />
+                {t('emergency.btn_start_cognitive')} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -295,15 +286,15 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
             <div className="text-center space-y-1">
               <div className="flex justify-center">
                 <span className="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
-                  Phase 3: Redirect
+                  {t('emergency.phase_3_tag')}
                 </span>
               </div>
               <h2 className="text-xl font-bold flex items-center justify-center gap-2">
-                <BrainCircuit className="w-5 h-5 text-indigo-400" />
-                Stroop Cognitive Game
+                <Play className="w-5 h-5 text-indigo-400 hidden" />
+                {t('emergency.phase_3_title')}
               </h2>
               <p className="text-[11px] text-zinc-400 max-w-sm mx-auto">
-                Rule: Tap the button matching the <strong>FONT COLOR</strong> of the text, ignoring what the word says.
+                {t('emergency.phase_3_text')}
               </p>
             </div>
 
@@ -312,74 +303,47 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
               // Start screen
               <div className="bg-slate-950/40 border border-zinc-800/60 rounded-2xl p-6 text-center space-y-4">
                 <p className="text-sm text-zinc-300">
-                  This game forces your prefrontal cortex to resolve conflicting inputs, interrupting the automatic emotional loop of your craving.
+                  {t('emergency.stroop_intro')}
                 </p>
                 <button
                   onClick={startStroopGame}
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-6 rounded-xl text-sm inline-flex items-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/10 active:scale-95 transition-all"
                 >
-                  <Play className="w-4 h-4" /> Start 30s Game
+                  <Play className="w-4 h-4" /> {t('emergency.btn_start_game')}
                 </button>
               </div>
             ) : stroopActive ? (
-              // Active Game Board
-              <div className="space-y-6">
-                <div className="flex justify-between items-center bg-slate-950 border border-zinc-800/30 px-4 py-2.5 rounded-xl text-xs">
-                  <div>
-                    <span className="text-zinc-500">Score: </span>
-                    <span className="font-bold text-emerald-400 font-mono">{stroopScore} / {stroopTotal}</span>
-                  </div>
-                  <div>
-                    <span className="text-zinc-500">Time Left: </span>
-                    <span className="font-bold text-amber-400 font-mono text-sm">{stroopTimeLeft}s</span>
-                  </div>
-                </div>
-
-                {/* Stimulus word display */}
-                <div className="bg-slate-950 border border-zinc-800/40 rounded-2xl py-12 text-center flex items-center justify-center select-none shadow-inner min-h-[140px]">
-                  <span
-                    className="text-5xl font-black tracking-widest transition-all duration-75 uppercase"
-                    style={{ color: stroopColor.hex }}
-                  >
-                    {stroopWord}
-                  </span>
-                </div>
-
-                {/* Color choices input grid */}
-                <div className="grid grid-cols-2 gap-3">
-                  {COLOR_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.name}
-                      onClick={() => handleStroopAnswer(opt.name)}
-                      className={`text-white py-3.5 rounded-xl font-bold text-sm shadow-md active:scale-98 transition-all cursor-pointer ${opt.bgClass}`}
-                    >
-                      {opt.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <GameGrid
+                word={stroopWord}
+                colorHex={stroopColor.hex}
+                score={stroopScore}
+                total={stroopTotal}
+                timeLeft={stroopTimeLeft}
+                options={COLOR_OPTIONS}
+                onAnswer={handleStroopAnswer}
+              />
             ) : (
               // Completion screen
               <div className="bg-slate-950/60 border border-emerald-500/20 rounded-2xl p-6 text-center space-y-4">
                 <div className="mx-auto w-12 h-12 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center justify-center text-emerald-400">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h4 className="font-bold text-zinc-100 text-lg">Urge Defused!</h4>
+                <h4 className="font-bold text-zinc-100 text-lg">{t('emergency.defused_title')}</h4>
                 <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
-                  Excellent work. You completed the Stroop test with a score of <strong className="text-emerald-400">{stroopScore} correct matches</strong>. Your prefrontal cortex has successfully redirected its neural focus.
+                  {t('emergency.defused_text', { score: stroopScore })}
                 </p>
                 <div className="flex gap-2 justify-center">
                   <button
                     onClick={startStroopGame}
                     className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs px-4 py-2 rounded-lg font-semibold cursor-pointer flex items-center gap-1.5"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Replay Game
+                    <RotateCcw className="w-3.5 h-3.5" /> {t('emergency.btn_replay')}
                   </button>
                   <button
                     onClick={onClose}
                     className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-5 py-2 rounded-lg font-bold cursor-pointer flex items-center gap-1.5"
                   >
-                    <Sparkles className="w-3.5 h-3.5" /> Finish Flow
+                    <Sparkles className="w-3.5 h-3.5" /> {t('emergency.btn_finish')}
                   </button>
                 </div>
               </div>
@@ -391,7 +355,7 @@ export const EmergencyFlow: React.FC<EmergencyFlowProps> = ({ onClose }) => {
                 onClick={() => setPhase('REMIND')}
                 className="w-full bg-zinc-800 hover:bg-zinc-750 text-zinc-400 hover:text-zinc-200 font-semibold py-2 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
-                Back to Why Vault
+                {t('emergency.btn_back_why')}
               </button>
             </div>
           </div>

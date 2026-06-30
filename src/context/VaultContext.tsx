@@ -9,6 +9,7 @@ import {
 } from '../utils/db';
 import type { VaultState, Streak } from '../utils/db';
 import { runCryptoSelfTest } from '../utils/selfTest';
+import { toTimestamp } from '../utils/types';
 
 interface VaultContextType {
   isInitialized: boolean;
@@ -41,7 +42,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   }, []);
 
-  // Auto-lock when tab is hidden (optional security feature, but highly recommended for secure PWAs)
+  // Auto-lock when tab is hidden
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && isAuthenticated) {
@@ -93,7 +94,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const newStreak: Streak = {
       id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
       title,
-      createdAt: Date.now(),
+      createdAt: toTimestamp(Date.now()),
       resets: [],
       costPerDay,
       currency,
@@ -115,8 +116,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (s.id === id) {
         return {
           ...s,
-          createdAt: Date.now(),
-          resets: [{ timestamp: Date.now(), reason }, ...s.resets],
+          createdAt: toTimestamp(Date.now()),
+          resets: [{ timestamp: toTimestamp(Date.now()), reason }, ...s.resets],
         };
       }
       return s;

@@ -6,19 +6,21 @@ import {
   arrayBufferToBase64,
   base64ToArrayBuffer,
 } from './cryptoEngine';
+import type { Timestamp, Currency, EncryptedPacket } from './types';
+import { toBase64String } from './types';
 
 export interface ResetLog {
-  timestamp: number;
+  timestamp: Timestamp;
   reason?: string;
 }
 
 export interface Streak {
   id: string;
   title: string;
-  createdAt: number; // Start timestamp
+  createdAt: Timestamp; // Start timestamp
   resets: ResetLog[];
   costPerDay: number; // Estimated savings
-  currency: string;
+  currency: Currency | string;
 }
 
 export interface VaultState {
@@ -88,10 +90,10 @@ export async function unlockVault(passcode: string): Promise<CryptoKey> {
     throw new Error('Vault is not initialized. Run initialization first.');
   }
 
-  const salt = new Uint8Array(base64ToArrayBuffer(saltBase64));
+  const salt = new Uint8Array(base64ToArrayBuffer(toBase64String(saltBase64)));
   const key = await deriveKeyFromPasscode(passcode, salt);
 
-  const verifyPacket = JSON.parse(verifyJson);
+  const verifyPacket: EncryptedPacket = JSON.parse(verifyJson);
 
   try {
     const decryptedVerify = await decryptData(verifyPacket.ciphertext, verifyPacket.iv, key);
@@ -115,7 +117,7 @@ export async function loadVaultData(key: CryptoKey): Promise<VaultState> {
   }
 
   try {
-    const dataPacket = JSON.parse(dataJson);
+    const dataPacket: EncryptedPacket = JSON.parse(dataJson);
     const decryptedString = await decryptData(dataPacket.ciphertext, dataPacket.iv, key);
     return JSON.parse(decryptedString) as VaultState;
   } catch (err) {

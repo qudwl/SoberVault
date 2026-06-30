@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useVault } from '../context/VaultContext';
 import { Lock, ShieldAlert, KeyRound, Unlock, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { LanguageSelector } from './LanguageSelector';
 
 export const LockScreen: React.FC = () => {
   const { isInitialized, unlock, setup, purgeAllData, isCryptoPassed } = useVault();
+  const { t } = useTranslation();
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -25,19 +28,24 @@ export const LockScreen: React.FC = () => {
         await unlock(passcode);
       } else {
         if (passcode.length < 4) {
-          setError('Passcode must be at least 4 characters long.');
+          setError(t('lock.err_length'));
           setIsLoading(false);
           return;
         }
         if (passcode !== confirmPasscode) {
-          setError('Passcodes do not match.');
+          setError(t('lock.err_mismatch'));
           setIsLoading(false);
           return;
         }
         await setup(passcode);
       }
     } catch (err: any) {
-      setError(err.message || 'An error occurred. Please try again.');
+      const errMsg = err.message || '';
+      if (errMsg.includes('Incorrect passcode') || errMsg.includes('Authentication failed')) {
+        setError(t('lock.err_incorrect'));
+      } else {
+        setError(errMsg || t('lock.err_unknown'));
+      }
     } finally {
       setIsLoading(false);
     }
@@ -50,8 +58,6 @@ export const LockScreen: React.FC = () => {
     } else if (val === 'clear') {
       setPasscode('');
     } else {
-      // Limit numeric passcode entry visually to 8 digits if they use keypad,
-      // but keep text input support unlimited.
       setPasscode((prev) => prev + val);
     }
   };
@@ -65,7 +71,12 @@ export const LockScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-zinc-100 select-none">
+    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-zinc-100 select-none relative">
+      {/* Absolute top right language switcher */}
+      <div className="absolute top-6 right-6">
+        <LanguageSelector />
+      </div>
+
       <div className="max-w-md w-full bg-slate-900 border border-zinc-800/80 rounded-2xl p-8 shadow-2xl backdrop-blur-md flex flex-col justify-between">
         
         {/* Header Section */}
@@ -74,12 +85,10 @@ export const LockScreen: React.FC = () => {
             {isInitialized ? <Lock className="w-7 h-7" /> : <ShieldAlert className="w-7 h-7" />}
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
-            {isInitialized ? 'Enter Vault Passcode' : 'Create Vault Passcode'}
+            {isInitialized ? t('lock.title_enter') : t('lock.title_create')}
           </h1>
           <p className="text-sm text-zinc-400 mt-2">
-            {isInitialized
-              ? 'Provide your local master passcode to decrypt your sobriety vaults.'
-              : 'Set a passcode to secure your offline tracker. All state is encrypted in-memory.'}
+            {isInitialized ? t('lock.subtitle_enter') : t('lock.subtitle_create')}
           </p>
         </div>
 
@@ -88,8 +97,8 @@ export const LockScreen: React.FC = () => {
           <div className="mb-6 p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs flex gap-3">
             <ShieldAlert className="w-6 h-6 shrink-0 text-rose-400" />
             <div>
-              <span className="font-semibold block mb-0.5">CRITICAL SECURITY WARNING:</span>
-              This application runs 100% local-first. There are no servers. <strong>If you lose your passcode, your locked data cannot be recovered.</strong> Please choose a passcode you will not forget.
+              <span className="font-semibold block mb-0.5">{t('lock.warning_title')}</span>
+              {t('lock.warning_text')}
             </div>
           </div>
         )}
@@ -99,7 +108,7 @@ export const LockScreen: React.FC = () => {
           <div className="space-y-4">
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500 block mb-2">
-                {isInitialized ? 'Passcode' : 'New Passcode'}
+                {isInitialized ? t('lock.label_passcode') : t('lock.label_new_passcode')}
               </label>
               <div className="relative">
                 <input
@@ -110,7 +119,7 @@ export const LockScreen: React.FC = () => {
                     setPasscode(e.target.value);
                   }}
                   disabled={isLoading}
-                  placeholder={isInitialized ? '••••••••' : 'Enter passcode'}
+                  placeholder={isInitialized ? '••••••••' : t('lock.placeholder_enter')}
                   className="w-full bg-slate-950 border border-zinc-800 text-zinc-100 px-4 py-3 rounded-xl focus:outline-none focus:border-indigo-500 transition-colors text-center text-lg tracking-widest disabled:opacity-50"
                   autoFocus
                 />
@@ -121,7 +130,7 @@ export const LockScreen: React.FC = () => {
             {!isInitialized && (
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500 block mb-2">
-                  Confirm Passcode
+                  {t('lock.label_confirm_passcode')}
                 </label>
                 <div className="relative">
                   <input
@@ -132,7 +141,7 @@ export const LockScreen: React.FC = () => {
                       setConfirmPasscode(e.target.value);
                     }}
                     disabled={isLoading}
-                    placeholder="Re-enter passcode"
+                    placeholder={t('lock.placeholder_confirm')}
                     className="w-full bg-slate-950 border border-zinc-800 text-zinc-100 px-4 py-3 rounded-xl focus:outline-none focus:border-indigo-500 transition-colors text-center text-lg tracking-widest disabled:opacity-50"
                   />
                   <KeyRound className="absolute right-4 top-3.5 w-5 h-5 text-zinc-600 pointer-events-none" />
@@ -156,17 +165,17 @@ export const LockScreen: React.FC = () => {
             {isLoading ? (
               <>
                 <RefreshCw className="w-5 h-5 animate-spin" />
-                <span>Decrypting State...</span>
+                <span>{t('lock.btn_decrypting')}</span>
               </>
             ) : isInitialized ? (
               <>
                 <Unlock className="w-5 h-5" />
-                <span>Unlock Vault</span>
+                <span>{t('lock.btn_unlock')}</span>
               </>
             ) : (
               <>
                 <Unlock className="w-5 h-5" />
-                <span>Create Secure Vault</span>
+                <span>{t('lock.btn_create')}</span>
               </>
             )}
           </button>
@@ -192,7 +201,7 @@ export const LockScreen: React.FC = () => {
               disabled={isLoading}
               className="bg-slate-950/20 text-zinc-500 py-3 text-sm font-medium hover:text-zinc-300 transition-colors cursor-pointer"
             >
-              Clear
+              {t('lock.key_clear')}
             </button>
             <button
               type="button"
@@ -208,7 +217,7 @@ export const LockScreen: React.FC = () => {
               disabled={isLoading}
               className="bg-slate-950/20 text-zinc-500 py-3 text-sm font-medium hover:text-zinc-300 transition-colors cursor-pointer"
             >
-              Delete
+              {t('lock.key_delete')}
             </button>
           </div>
         )}
@@ -219,20 +228,20 @@ export const LockScreen: React.FC = () => {
             {showPurgeConfirm ? (
               <div className="bg-rose-500/10 border border-rose-500/20 p-4 rounded-xl space-y-3">
                 <p className="text-xs text-rose-400 font-semibold leading-relaxed">
-                  Are you absolutely sure? This will wipe all streaks, resets, and reminders forever.
+                  {t('lock.purge_confirm_text')}
                 </p>
                 <div className="flex gap-2 justify-center">
                   <button
                     onClick={handlePurge}
                     className="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium cursor-pointer"
                   >
-                    Yes, Wipe Data
+                    {t('lock.purge_yes')}
                   </button>
                   <button
                     onClick={() => setShowPurgeConfirm(false)}
                     className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs px-3 py-1.5 rounded-lg font-medium cursor-pointer"
                   >
-                    Cancel
+                    {t('lock.purge_cancel')}
                   </button>
                 </div>
               </div>
@@ -242,14 +251,14 @@ export const LockScreen: React.FC = () => {
                 onClick={() => setShowPurgeConfirm(true)}
                 className="text-xs text-zinc-600 hover:text-zinc-400 hover:underline transition-colors cursor-pointer"
               >
-                Forgot passcode? Reset App (Wipes data)
+                {t('lock.forgot_passcode')}
               </button>
             )}
           </div>
         )}
         <div className="flex items-center justify-center gap-2 text-[10px] tracking-wider text-zinc-500 font-semibold uppercase mt-6 select-none border-t border-zinc-800/20 pt-4">
           <div className={`w-2 h-2 rounded-full ${isCryptoPassed ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50' : 'bg-amber-500 animate-pulse'}`} />
-          {isCryptoPassed ? 'AES-GCM Web Crypto Verified' : 'Verifying Crypto Sandbox...'}
+          {isCryptoPassed ? t('lock.crypto_verified') : t('lock.crypto_verifying')}
         </div>
       </div>
     </div>

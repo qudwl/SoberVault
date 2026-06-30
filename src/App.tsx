@@ -3,6 +3,7 @@ import { VaultProvider, useVault } from './context/VaultContext';
 import { LockScreen } from './components/LockScreen';
 import { Dashboard } from './components/Dashboard';
 import { EmergencyFlow } from './components/EmergencyFlow';
+import './i18n/config'; // Initialize i18n configuration
 
 const AppContent: React.FC = () => {
   const { isAuthenticated } = useVault();
